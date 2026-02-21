@@ -1,77 +1,81 @@
-# servicios/inventario.py
-
+import json
+import os
 from modelos.producto import Producto
 
-
 class Inventario:
-    """
-    Clase encargada de gestionar los productos.
-    """
+    def __init__(self, archivo="inventario.txt"):
+        self.archivo = archivo
+        self.productos = {}
+        self.cargar_desde_archivo()
 
-    def __init__(self):
-        self.productos = []  # Lista principal de almacenamiento
+    def cargar_desde_archivo(self):
+        try:
+            if not os.path.exists(self.archivo):
+                with open(self.archivo, "w") as f:
+                    json.dump({}, f)
+                print("Archivo creado automáticamente.")
 
-    def añadir_producto(self, producto):
-        """
-        Añade un producto validando que el ID no esté repetido.
-        """
-        for p in self.productos:
-            if p.get_id() == producto.get_id():
-                print(" Error: Ya existe un producto con ese ID.")
-                return False
+            with open(self.archivo, "r") as f:
+                self.productos = json.load(f)
+                print("Inventario cargado correctamente.")
 
-        self.productos.append(producto)
-        print(" Producto añadido correctamente.")
-        return True
+        except FileNotFoundError:
+            print("Archivo no encontrado. Se creará uno nuevo.")
+            self.productos = {}
 
-    def eliminar_producto(self, id_producto):
-        """
-        Elimina un producto por ID.
-        """
-        for p in self.productos:
-            if p.get_id() == id_producto:
-                self.productos.remove(p)
-                print(" Producto eliminado correctamente.")
-                return True
+        except PermissionError:
+            print("No tienes permisos para leer el archivo.")
 
-        print(" Producto no encontrado.")
-        return False
+        except json.JSONDecodeError:
+            print("Archivo corrupto. Se iniciará vacío.")
+            self.productos = {}
 
-    def actualizar_producto(self, id_producto, nueva_cantidad=None, nuevo_precio=None):
-        """
-        Actualiza cantidad o precio de un producto.
-        """
-        for p in self.productos:
-            if p.get_id() == id_producto:
-                if nueva_cantidad is not None:
-                    p.set_cantidad(nueva_cantidad)
-                if nuevo_precio is not None:
-                    p.set_precio(nuevo_precio)
+        except Exception as e:
+            print(f"Error inesperado: {e}")
 
-                print(" Producto actualizado correctamente.")
-                return True
+    def guardar_en_archivo(self):
+        try:
+            with open(self.archivo, "w") as f:
+                json.dump(self.productos, f, indent=4)
+            print("Cambios guardados correctamente.")
 
-        print(" Producto no encontrado.")
-        return False
+        except PermissionError:
+            print("No tienes permisos para escribir en el archivo.")
 
-    def buscar_producto(self, nombre):
-        """
-        Busca productos por coincidencia parcial de nombre.
-        """
-        resultados = []
-        for p in self.productos:
-            if nombre.lower() in p.get_nombre().lower():
-                resultados.append(p)
+        except Exception as e:
+            print(f"Error inesperado al guardar: {e}")
 
-        return resultados
+    def agregar_producto(self, nombre, cantidad, precio):
+        if nombre in self.productos:
+            print("Producto ya existe.")
+        else:
+            producto = Producto(nombre, cantidad, precio)
+            self.productos[nombre] = producto.to_dict()
+            self.guardar_en_archivo()
+            print("Producto añadido.")
+
+    def actualizar_producto(self, nombre, cantidad, precio):
+        if nombre in self.productos:
+            self.productos[nombre] = {
+                "cantidad": cantidad,
+                "precio": precio
+            }
+            self.guardar_en_archivo()
+            print("Producto actualizado.")
+        else:
+            print("Producto no encontrado.")
+
+    def eliminar_producto(self, nombre):
+        if nombre in self.productos:
+            del self.productos[nombre]
+            self.guardar_en_archivo()
+            print("🗑 Producto eliminado.")
+        else:
+            print("Producto no encontrado.")
 
     def mostrar_productos(self):
-        """
-        Muestra todos los productos.
-        """
         if not self.productos:
-            print("El inventario está vacío.")
+            print(" Inventario vacío.")
         else:
-            print("\n Lista de productos:")
-            for p in self.productos:
-                print(p)
+            for nombre, datos in self.productos.items():
+                print(f"{nombre} - Cantidad: {datos['cantidad']} - Precio: ${datos['precio']}")
